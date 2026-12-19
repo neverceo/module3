@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Модуль 3: тренажер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+  *, *::before, *::after { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important; font-variant-numeric: tabular-nums; }
+  html, body { background: #0B0E11; margin: 0; }
+  .fade { animation: fadeIn .25s ease both; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="root" class="min-h-[100dvh] flex flex-col justify-between w-full max-w-[460px] mx-auto bg-[#0B0E11] text-[#EAECEF] md:my-6 md:min-h-[calc(100dvh-3rem)] md:border md:border-[#2B3139] md:rounded-2xl"></div>
+
+<script>
+const STAGES = [
+  { tag: 'Объём позиции', skill: '1. Расчёт объёма позиции',
+    params: ['Депозит: 500.00 USDT', 'Риск: 1.0% = 5.00 USDT'],
+    title: 'Размер позиции',
+    scenario: 'Депозит 500$, риск на сделку 1%, то есть 5$. Лонг по BTC от 100 000$, стоп 98 000$ (2% от входа). Какой размер позиции открыть, чтобы стоп стоил ровно 5$?',
+    options: [
+      { t: '250$', sub: '5 / 0,02', ok: true, why: 'Размер позиции = риск / расстояние до стопа = 5 / 0,02 = 250$. Стоп сработает: 250 × 2% = 5$.' },
+      { t: '500$', sub: 'Весь депозит', ok: false, why: 'При стопе 2% убыток составит 10$, то есть 2% депозита. Это в два раза больше плана.' },
+      { t: '100$', sub: 'Пятая часть депозита', ok: false, why: 'Убыток по стопу будет всего 2$. Это безопасно, но не соответствует расчёту: размер должен считаться по формуле.' },
+      { t: '1 000$', sub: 'С плечом 2x', ok: false, why: 'Убыток по стопу будет 20$, то есть 4% депозита. Плечо не меняет формулу размера.' } ] },
+
+  { tag: 'RR и винрейт', skill: '2. Соотношение риск/прибыль (RR)',
+    params: ['RR: 1:2', 'Винрейт: 40%'],
+    title: 'Математика прибыли',
+    scenario: 'Твой RR 1:2, риск на сделку 5$, винрейт 40%. Ты делаешь 10 сделок, 4 в плюс и 6 в минус. Каков итог?',
+    options: [
+      { t: 'Плюс 10$', sub: '4 x 10$ минус 6 x 5$', ok: true, why: 'Плюсовые: 4 × 10$ = 40$. Минусовые: 6 × 5$ = 30$. Итог плюс 10$, хотя ошибок больше, чем успехов.' },
+      { t: 'Минус 10$', sub: 'Угадал меньше половины', ok: false, why: 'Винрейт сам по себе ничего не решает. Важно, сколько зарабатываешь на плюсовых и теряешь на минусовых.' },
+      { t: 'Ноль', sub: 'Выигрыши и проигрыши равны', ok: false, why: 'Ноль был бы при винрейте около 34% на RR 1:2. При 40% результат положительный.' },
+      { t: 'Плюс 20$', sub: 'Только плюсовые сделки', ok: false, why: 'Нужно вычесть убытки по 6 проигрышным сделкам: 20$ не получится.' } ] },
+
+  { tag: 'Управление сделкой', skill: '3. Стоп, тейк и безубыток',
+    params: ['Позиция: закрыто 50%', 'Цена: первая цель'],
+    title: 'Стоп на остатке',
+    scenario: 'Цена дошла до первой цели, и ты закрыл половину позиции. Что делаешь со стопом на оставшейся части?',
+    options: [
+      { t: 'Переношу на цену входа', sub: 'Безубыток', ok: true, why: 'Остаток позиции больше ничем не рискует: худший исход для него ноль. Часть прибыли уже зафиксирована.' },
+      { t: 'Отодвигаю дальше', sub: 'Чтобы не выбило', ok: false, why: 'Стоп двигают только в сторону прибыли. Отодвинув его, ты увеличиваешь убыток, если цена развернётся.' },
+      { t: 'Снимаю стоп', sub: 'Пусть растёт', ok: false, why: 'Без стопа вся накопленная прибыль может вернуться и превратиться в убыток.' },
+      { t: 'Оставляю как был', sub: 'Старый уровень', ok: false, why: 'Риск остаётся прежним, хотя часть прибыли уже есть. Безубыток убирает риск полностью.' } ] },
+
+  { tag: 'Психология', skill: '4. Дисциплина и тильт',
+    params: ['Серия: 3 стопа подряд', 'Лимит дня: 3.0%'],
+    title: 'Контроль тильта',
+    scenario: 'Три стопа подряд, дневной лимит убытка достигнут. Хочется быстро отыграться. Что делаешь?',
+    options: [
+      { t: 'Закрываю терминал до завтра', sub: 'Следую правилам', ok: true, why: 'Лимит убытка нужен именно для таких моментов. Решения после серии убытков принимаются на эмоциях, а не по плану.' },
+      { t: 'Открываю сделку вдвое больше', sub: 'Чтобы отыграться', ok: false, why: 'Увеличенный размер ломает формулу риска. Один новый стоп съедает убытки предыдущих сделок и больше.' },
+      { t: 'Снимаю стоп и жду разворота', sub: 'Не фиксирую убыток', ok: false, why: 'Сделка без стопа превращает контролируемый убыток в неограниченный.' },
+      { t: 'Захожу на любой пин-бар', sub: 'Ищу быстрый вход', ok: false, why: 'Вход ради отыгрыша, а не по плану, и есть тильт. Паттерн без плана ничего не значит.' } ] }
+];
+
+const ICON_OK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ECB81" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>';
+const ICON_BAD = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6465D" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
+const ICON_INFO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#848E9C" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+
+let step = 0, phase = 'pick', sel = null, answers = [];
+function shuffleAll() {
+  STAGES.forEach(st => {
+    const a = st.options;
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+  });
+}
+const root = document.getElementById('root');
+const BTN = 'w-full min-h-[48px] h-auto py-3 px-5 rounded-xl whitespace-normal text-center leading-snug text-[15px] font-semibold transition';
+
+function segments(done) {
+  return `<div class="flex gap-1.5 mt-3">${STAGES.map((_, i) =>
+    `<div class="h-[3px] flex-1 rounded-full ${i < done ? 'bg-[#F7A600]' : 'bg-[#2B3139]'}"></div>`).join('')}</div>`;
+}
+
+function renderStage() {
+  const st = STAGES[step];
+  const fbDone = phase === 'feedback';
+  const chosen = sel !== null ? st.options[sel] : null;
+  const done = step + (fbDone ? 1 : 0);
+
+  let fb = '';
+  if (fbDone) {
+    const ok = chosen.ok;
+    const head = ok ? 'Верно' : (chosen.alarm ? 'Средства утеряны навсегда' : 'Ошибка');
+    fb = `<div class="fade rounded-[10px] p-4 bg-[#1E2329] border ${ok ? 'border-[#0ECB81]' : 'border-[#F6465D]'}">
+      <div class="flex items-center gap-2 text-[15px] font-semibold ${ok ? 'text-[#0ECB81]' : 'text-[#F6465D]'}">${ok ? ICON_OK : ICON_BAD}<span>${head}</span></div>
+      <p class="mt-2 text-[14px] leading-[1.5] text-[#B7BDC6]">${chosen.why}</p></div>`;
+  }
+
+  root.innerHTML = `
+    <div>
+      <header class="px-5 pt-5 pb-4">
+        <div class="flex justify-between items-center text-[12px] font-medium tracking-wide text-[#848E9C]">
+          <span>МОДУЛЬ 3 • РИСК-МЕНЕДЖМЕНТ</span><span>Шаг ${step + 1} из ${STAGES.length}</span>
+        </div>
+        ${segments(done)}
+      </header>
+      <main class="px-5 flex flex-col gap-3.5 fade">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-[#1E2329] px-3 py-2 text-[12px] text-[#B7BDC6]">
+          ${ICON_INFO}<span>${st.params[0]}</span><span class="text-[#474D57]">•</span><span>${st.params[1]}</span>
+        </div>
+        <section class="rounded-xl p-5 bg-[#161A1E] border border-[#2B3139]">
+          <span class="text-[12px] font-medium text-[#F7A600]">${st.tag}</span>
+          <h1 class="mt-1.5 text-[21px] font-semibold text-[#EAECEF] leading-snug">${st.title}</h1>
+          <p class="mt-2 text-[15px] leading-[1.5] text-[#848E9C]">${st.scenario}</p>
+        </section>
+        <div class="grid gap-2.5">
+          ${st.options.map((o, i) => {
+            let border = 'border-[#2B3139]';
+            if (fbDone) { if (o.ok) border = 'border-[#0ECB81]'; else if (i === sel) border = 'border-[#F6465D]'; }
+            else if (i === sel) border = 'border-[#F7A600]';
+            return `<button data-i="${i}" class="opt text-left p-4 rounded-[10px] bg-[#161A1E] border ${border} min-h-[60px] active:bg-[#1E2329]">
+              <span class="block text-[15px] font-medium text-[#EAECEF]">${o.t}</span>
+              <span class="block mt-0.5 text-[13px] text-[#848E9C]">${o.sub}</span></button>`;
+          }).join('')}
+        </div>
+        ${fb}
+      </main>
+    </div>
+    <footer class="px-5 pt-4 pb-6 mt-4">
+      <button id="cta" class="${BTN} ${sel === null && !fbDone ? 'bg-[#2B3139] text-[#707A8A]' : 'bg-[#F7A600] text-[#0B0E11] active:opacity-80'}">
+        ${fbDone ? (step === STAGES.length - 1 ? 'Посмотреть результат' : 'Дальше') : 'Подтвердить выбор'}
+      </button>
+    </footer>`;
+
+  if (!fbDone) root.querySelectorAll('.opt').forEach(b => b.onclick = () => { sel = +b.dataset.i; renderStage(); });
+  document.getElementById('cta').onclick = onCta;
+}
+
+function onCta() {
+  if (phase === 'pick') {
+    if (sel === null) return;
+    answers.push({ step, chosen: sel, ok: STAGES[step].options[sel].ok });
+    phase = 'feedback';
+    return renderStage();
+  }
+  step++; phase = 'pick'; sel = null;
+  if (step >= STAGES.length) return renderFinal();
+  renderStage();
+}
+
+function renderFinal() {
+  const total = STAGES.length;
+  const score = answers.filter(a => a.ok).length;
+  const pct = Math.round(score / total * 100);
+  const pctCls = pct >= 80 ? 'bg-[#0ECB81] text-[#0B0E11]' : 'bg-[#F6465D] text-[#0B0E11]';
+  const verdict = score === total ? 'База усвоена. Вы готовы к работе с реальным терминалом.'
+    : score >= total - 1 ? 'Почти готово. Разберите ошибку ниже перед стартом.'
+    : 'Есть пробелы. Разберите ошибки и пройдите модуль заново.';
+
+  const rows = STAGES.map((st, i) => {
+    const a = answers[i];
+    const correct = st.options.find(o => o.ok);
+    const status = a.ok
+      ? `<span class="flex items-center gap-1.5 text-[#0ECB81] text-[13px] font-medium">${ICON_OK}Освоено</span>`
+      : `<span class="flex items-center gap-1.5 text-[#F6465D] text-[13px] font-medium">${ICON_BAD}Ошибка</span>`;
+    const detail = a.ok ? '' : `<div class="pb-4 -mt-1 text-[13px] leading-[1.5]">
+        <p class="text-[#F6465D]">Ваш выбор: ${st.options[a.chosen].t}</p>
+        <p class="mt-1 text-[#0ECB81]">Правильно: ${correct.t}. ${correct.why}</p></div>`;
+    return `<div class="${i ? 'border-t border-[#2B3139]' : ''} px-4">
+      <div class="flex items-center justify-between gap-3 py-3.5">
+        <span class="text-[14px] text-[#EAECEF] leading-snug">${st.skill}</span>${status}</div>${detail}</div>`;
+  }).join('');
+
+  root.innerHTML = `
+    <div>
+      <header class="px-5 pt-5 pb-4 text-[12px] font-medium tracking-wide text-[#848E9C]">МОДУЛЬ 3 • РЕЗУЛЬТАТ</header>
+      <main class="px-5 flex flex-col gap-3.5 fade">
+        <section class="rounded-xl p-5 bg-[#161A1E] border border-[#2B3139]">
+          <span class="inline-block rounded px-2 py-1 text-[11px] font-semibold tracking-wide text-[#F7A600]" style="background:rgba(247,166,0,0.12)">МОДУЛЬ 3 ЗАВЕРШЕН</span>
+          <div class="mt-3 flex items-center gap-3">
+            <span class="text-[44px] font-bold leading-none text-[#EAECEF]">${score} / ${total}</span>
+            <span class="rounded px-2 py-1 text-[13px] font-semibold ${pctCls}">${pct}%</span>
+          </div>
+          <p class="mt-3 text-[14px] leading-[1.5] text-[#B7BDC6]">${verdict}</p>
+        </section>
+        <section class="rounded-xl bg-[#161A1E] border border-[#2B3139]">
+          <p class="px-4 pt-4 pb-1 text-[12px] font-medium tracking-wide text-[#848E9C]">ОСВОЕННЫЕ НАВЫКИ</p>
+          ${rows}
+        </section>
+      </main>
+    </div>
+    <footer class="px-5 pt-4 pb-6 mt-4 flex flex-col gap-3">
+      <div class="rounded-lg bg-[#1E2329] px-3.5 py-3 text-[13px] leading-snug text-[#B7BDC6]">
+        Доступ к реальному и демо-счету • Купоны на комиссии и стартовые бонусы для новых аккаунтов
+      </div>
+      <div class="flex flex-col gap-2.5">
+        <button id="retry" class="w-full min-h-[48px] h-auto py-3 px-5 rounded-xl whitespace-normal text-center leading-snug text-[15px] font-medium bg-[#1E2329] hover:bg-[#2B3139] border border-[#2B3139] text-[#EAECEF] transition">Перепройти тест</button>
+        <a href="https://www.bybit.com/invite?ref=JW6WR05" target="_blank" rel="noopener noreferrer"
+           class="${BTN} block bg-[#F7A600] text-[#0B0E11] active:opacity-80">Открыть счет на Bybit • Бонусы и скидка на комиссии</a>
+      </div>
+    </footer>`;
+  document.getElementById('retry').onclick = () => { step = 0; phase = 'pick'; sel = null; answers = []; shuffleAll(); renderStage(); };
+}
+
+shuffleAll();
+renderStage();
+</script>
+</body>
+</html>
